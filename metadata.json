@@ -1,0 +1,6 @@
+{
+  "name": "생간 추첨기",
+  "description": "치지직(CHZZK) 방송 채팅 연동 2D 물리 엔진 핀볼 추첨기",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,23 @@
+# v로 시작하는 태그(예: v1.0.0)를 푸시하면 Windows exe를 빌드해 Releases에 올립니다.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release/*.exe
