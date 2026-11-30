@@ -14,6 +14,23 @@ export interface ChzzkConnectOptions {
   proxyUrl?: string;
 }
 
+/** 채널 주소(https://chzzk.naver.com/live/xxxx)를 붙여넣어도 ID만 뽑아냅니다. */
+function extractChannelId(input: string): string {
+  return input.match(/[0-9a-f]{32}/i)?.[0] ?? input;
+}
+
+/** electron/preload.cjs 가 넣어주는 치지직 연결 기능 (exe에서만 존재) */
+declare global {
+  interface Window {
+    chzzk?: {
+      connect(channelId: string): Promise<void>;
+      disconnect(): Promise<void>;
+      onChat(cb: (m: { userId?: string; nickname: string; message: string }) => void): () => void;
+      onStatus(cb: (s: { status: ConnectionStatus; detail: string }) => void): () => void;
+    };
+  }
+}
+
 export type ChatMessageListener = (message: ChatMessage) => void;
 export type ConnectionStatusListener = (status: ConnectionStatus, detail?: string) => void;
 
@@ -86,6 +103,7 @@ export class ChzzkChatService implements IChzzkChatService {
   private _mode: ConnectionMode = 'simulator';
   private _status: ConnectionStatus = 'disconnected';
   private ws: WebSocket | null = null;
+  private unsubBridge: Array<() => void> = [];
   private autoTimer: ReturnType<typeof setInterval> | null = null;
 
   private messageListeners = new Set<ChatMessageListener>();
@@ -171,7 +189,36 @@ export class ChzzkChatService implements IChzzkChatService {
       });
     }
 
-    // 2) 브라우저 단독 실행용 가상 치지직 시뮬레이터 연결
+    // 2) exe(Electron)에서 실제 치지직 채팅 연결
+    const bridge = window.chzzk;
+    if (bridge && trimmed) {
+      const id = extractChannelId(trimmed);
+      this._mode = 'chzzk_live';
+      this._channelId = id;
+      this.emitStatus('connecting', `치지직 연결 중... (${id})`);
+      this.unsubBridge = [
+        bridge.onStatus(({ status, detail }) => this.emitStatus(status, detail)),
+        bridge.onChat(({ userId, nickname, message }) =>
+          this.emitMessage({
+            id: createMessageId(),
+            userId: userId || nickname,
+            nickname,
+            message: message.trim(),
+            timestamp: Date.now(),
+            source: 'chzzk',
+          }),
+        ),
+      ];
+      try {
+        await bridge.connect(id);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message.replace(/^.*Error: /, '') : '';
+        this.emitStatus('error', `연결 실패: ${msg}`);
+      }
+      return;
+    }
+
+    // 3) 브라우저 단독 실행용 가상 치지직 시뮬레이터 연결
     this._mode = 'simulator';
     this.emitStatus('connecting', '시뮬레이터 채널 초기화 중...');
 
@@ -183,6 +230,11 @@ export class ChzzkChatService implements IChzzkChatService {
 
   disconnect(): void {
     this.stopAutoSimulator();
+    if (this.unsubBridge.length) {
+      this.unsubBridge.forEach((off) => off());
+      this.unsubBridge = [];
+      window.chzzk?.disconnect();
+    }
     if (this.ws) {
       this.ws.onopen = null;
       this.ws.onmessage = null;

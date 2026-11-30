@@ -79,6 +79,14 @@ function getObsQueryConfig(): { isStandaloneObs: boolean; bgMode: ObsBackgroundM
   return { isStandaloneObs, bgMode };
 }
 
+/** 연결 상태 표시 색상 */
+const STATUS_STYLE: Record<ConnectionStatus, { dot: string; text: string }> = {
+  connected: { dot: 'bg-green-500', text: 'text-green-700' },
+  connecting: { dot: 'bg-yellow-400 animate-pulse', text: 'text-yellow-700' },
+  error: { dot: 'bg-red-500', text: 'text-red-600' },
+  disconnected: { dot: 'bg-neutral-400', text: 'text-neutral-500' },
+};
+
 export default function App() {
   const obsConfig = useMemo(() => getObsQueryConfig(), []);
   if (obsConfig.isStandaloneObs) {
@@ -250,8 +258,8 @@ function RaffleDashboard() {
       setChatMessages((prev) => [...prev.slice(-119), { ...incoming, metaTag }]);
     });
 
-    // Auto-connect in browser simulator mode for instant testing
-    chzzkChatService.connect('saenggan_live').catch(() => {});
+    // 브라우저에서는 테스트 모드로 자동 연결 (exe에서는 채널 ID 입력 후 직접 연결)
+    if (!window.chzzk) chzzkChatService.connect('saenggan_live').catch(() => {});
 
     return () => {
       unsubStatus();
@@ -729,11 +737,18 @@ function RaffleDashboard() {
                 value={channelIdInput}
                 onChange={(e) => setChannelIdInput(e.target.value)}
                 disabled={connectionStatus === 'connected'}
-                placeholder="치지직 채널 ID"
+                placeholder="채널 ID 또는 주소"
                 aria-label="치지직 채널 ID"
                 className="w-32 lg:w-40 pl-8 pr-2.5 py-1.5 text-xs rounded-md bg-white border border-neutral-300 text-neutral-900 placeholder-neutral-400 disabled:bg-neutral-50 disabled:text-neutral-500 focus:outline-none focus:border-[#800020]"
               />
             </div>
+            <span
+              title={connectionDetail}
+              className="flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap max-w-56 truncate"
+            >
+              <span className={`w-2 h-2 rounded-full shrink-0 ${STATUS_STYLE[connectionStatus].dot}`} />
+              <span className={STATUS_STYLE[connectionStatus].text}>{connectionDetail}</span>
+            </span>
             <button
               type="submit"
               title={connectionDetail}

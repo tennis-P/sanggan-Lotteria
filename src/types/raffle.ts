@@ -1,6 +1,6 @@
 export type RaffleStep = 1 | 2 | 3 | 4;
 
-export type ConnectionMode = 'simulator' | 'chzzk_proxy';
+export type ConnectionMode = 'simulator' | 'chzzk_proxy' | 'chzzk_live';
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error';
 
