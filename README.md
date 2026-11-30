@@ -1,4 +1,4 @@
-# 상간 로테리아 (sanggan-Lotteria)
+# 생간 추첨기 (sanggan-Lotteria)
 
 치지직 채팅 기반 핀볼 추첨 프로그램입니다.
 
