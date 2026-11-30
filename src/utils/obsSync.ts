@@ -74,8 +74,41 @@ type ObsSyncMessage =
 const CHANNEL_NAME = 'saenggan_obs_sync_v1';
 const STORAGE_KEY = 'saenggan_obs_state_v1';
 
+/** exe 내장 서버 포트 (electron/server.cjs 와 같아야 함) */
+const RELAY_PORT = '4747';
+
 class ObsSyncBridge {
   private channel: BroadcastChannel | null = null;
+  private relay: WebSocket | null = null;
+  private relayHandlers = new Set<(msg: ObsSyncMessage) => void>();
+
+  /**
+   * exe로 실행 중이면 내장 서버(ws://127.0.0.1:4747/sync)로 중계합니다.
+   * OBS 브라우저 소스는 별도 프로그램이라 BroadcastChannel/localStorage가 공유되지 않기 때문입니다.
+   */
+  private ensureRelay(): void {
+    if (this.relay || typeof window === 'undefined' || window.location.port !== RELAY_PORT) return;
+    const ws = new WebSocket(`ws://${window.location.host}/sync`);
+    this.relay = ws;
+    ws.onopen = () => this.sendRelay({ type: 'REQUEST_SYNC' });
+    ws.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(String(ev.data)) as ObsSyncMessage;
+        this.relayHandlers.forEach((h) => h(msg));
+      } catch {
+        // 무시
+      }
+    };
+    ws.onclose = () => {
+      this.relay = null;
+      window.setTimeout(() => this.ensureRelay(), 1000); // 끊기면 1초 뒤 재연결
+    };
+  }
+
+  private sendRelay(msg: ObsSyncMessage): void {
+    this.ensureRelay();
+    if (this.relay?.readyState === WebSocket.OPEN) this.relay.send(JSON.stringify(msg));
+  }
 
   private ensureChannel(): BroadcastChannel | null {
     if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') {
@@ -97,6 +130,7 @@ class ObsSyncBridge {
     } catch {
       // Ignore storage restrictions
     }
+    this.sendRelay({ type: 'DASHBOARD_STATE', payload: snapshot });
     const ch = this.ensureChannel();
     if (ch) {
       try {
@@ -108,6 +142,7 @@ class ObsSyncBridge {
   }
 
   publishPinballFrame(frame: ObsPinballFrame): void {
+    this.sendRelay({ type: 'PINBALL_FRAME', payload: frame });
     const ch = this.ensureChannel();
     if (ch) {
       try {
@@ -119,6 +154,7 @@ class ObsSyncBridge {
   }
 
   requestSync(): void {
+    this.sendRelay({ type: 'REQUEST_SYNC' });
     const ch = this.ensureChannel();
     if (ch) {
       try {
@@ -172,10 +208,15 @@ class ObsSyncBridge {
       }
     };
 
+    const handleRelay = (data: ObsSyncMessage) => handleMessage({ data } as MessageEvent<ObsSyncMessage>);
+
     ch?.addEventListener('message', handleMessage);
     window.addEventListener('storage', handleStorage);
+    this.relayHandlers.add(handleRelay);
+    this.ensureRelay();
 
     return () => {
+      this.relayHandlers.delete(handleRelay);
       ch?.removeEventListener('message', handleMessage);
       window.removeEventListener('storage', handleStorage);
     };

@@ -1,7 +1,7 @@
 {
   "name": "sanggan-lotteria",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
@@ -12,7 +12,8 @@
     "dist": "vite build && electron-builder --win portable --publish never"
   },
   "dependencies": {
-    "chzzk": "^1.10.4"
+    "chzzk": "^1.10.4",
+    "ws": "^8.18.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
@@ -43,13 +44,13 @@
     "files": [
       "dist/**",
       "electron/**",
-      "build/icon.png"
+      "icon/**"
     ],
     "portable": {
       "artifactName": "SangganLotteria-${version}.exe"
     },
     "win": {
-      "icon": "build/icon.png"
+      "icon": "icon/icon.ico"
     }
   }
 }

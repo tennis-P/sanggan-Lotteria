@@ -1,7 +1,8 @@
-// Electron 진입점: 빌드된 웹앱(dist)을 창으로 띄우고, 치지직 채팅을 연결해 화면에 전달합니다.
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+// Electron 진입점: 내장 웹서버로 웹앱(dist)을 창에 띄우고, 치지직 채팅을 연결해 화면에 전달합니다.
+const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
 const path = require('path');
 const { ChzzkClient } = require('chzzk');
+const { startServer } = require('./server.cjs');
 
 let win;
 let chat = null;
@@ -35,12 +36,12 @@ ipcMain.handle('chzzk:connect', async (_e, channelId) => {
 });
 ipcMain.handle('chzzk:disconnect', disconnectChat);
 
-function createWindow() {
+function createWindow(url) {
   win = new BrowserWindow({
     width: 1400,
     height: 900,
     autoHideMenuBar: true,
-    icon: path.join(__dirname, '../build/icon.png'),
+    icon: path.join(__dirname, '../icon/icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs') },
   });
   // 외부 링크는 기본 브라우저로 열기
@@ -48,8 +49,19 @@ function createWindow() {
     shell.openExternal(url);
     return { action: 'deny' };
   });
-  win.loadFile(path.join(__dirname, '../dist/index.html'));
+  win.loadURL(url);
 }
 
-app.whenReady().then(createWindow);
+// 프로그램은 하나만 실행 (같은 포트를 두 번 쓰지 않도록)
+if (!app.requestSingleInstanceLock()) app.quit();
+app.on('second-instance', () => win?.focus());
+
+app.whenReady().then(async () => {
+  try {
+    createWindow(await startServer());
+  } catch {
+    dialog.showErrorBox('실행 실패', '4747 포트를 이미 다른 프로그램이 사용 중입니다.');
+    app.quit();
+  }
+});
 app.on('window-all-closed', () => app.quit());

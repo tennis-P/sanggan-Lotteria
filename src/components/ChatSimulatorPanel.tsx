@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { MessageSquare, Play, Plus, Send, Square, Sparkles } from 'lucide-react';
+import { FlaskConical, MessageSquare, Play, Plus, Send, Square, Sparkles } from 'lucide-react';
 import type { ChatMessage, ConnectionStatus, RaffleStep } from '../types/raffle';
 
 interface ChatSimulatorPanelProps {
@@ -15,6 +15,19 @@ interface ChatSimulatorPanelProps {
   onSimulateNumberBurst: (count: number) => void;
   onSendManualMessage: (nickname: string, message: string) => void;
   onClearMessages: () => void;
+}
+
+const TOOLS_KEY = 'saenggan_show_test_tools';
+
+/** 테스트 도구 표시 여부 (기본: 브라우저에선 보임, exe에선 숨김) */
+function loadShowTools(): boolean {
+  try {
+    const saved = localStorage.getItem(TOOLS_KEY);
+    if (saved !== null) return saved === '1';
+  } catch {
+    // 저장소 사용 불가 시 기본값
+  }
+  return !window.chzzk;
 }
 
 function formatTime(ts: number): string {
@@ -63,6 +76,18 @@ export const ChatSimulatorPanel: React.FC<ChatSimulatorPanelProps> = ({
     onSendManualMessage(nickname, String(val));
   };
 
+  const [showTools, setShowTools] = useState(loadShowTools);
+  const toggleTools = () => {
+    const next = !showTools;
+    setShowTools(next);
+    if (!next && autoSimEnabled) onToggleAutoSim(); // 숨길 때 자동 채팅도 끄기
+    try {
+      localStorage.setItem(TOOLS_KEY, next ? '1' : '0');
+    } catch {
+      // 무시
+    }
+  };
+
   return (
     <section className="flex flex-col border-t border-neutral-200 bg-white">
       {/* Header */}
@@ -70,13 +95,26 @@ export const ChatSimulatorPanel: React.FC<ChatSimulatorPanelProps> = ({
         <div className="flex items-center gap-2 min-w-0">
           <MessageSquare className="w-4 h-4 text-[#800020] shrink-0" />
           <h2 className="text-sm font-semibold text-[#800020] truncate">
-            가상 채팅 시뮬레이터
+            {showTools ? '가상 채팅 시뮬레이터' : '채팅'}
           </h2>
           <span className="text-xs text-neutral-500 whitespace-nowrap">
             · {connectionStatus === 'connected' ? '수신 중' : '대기'}
           </span>
         </div>
 
+        <div className="flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          onClick={toggleTools}
+          title="테스트 도구 보이기/숨기기"
+          className={`flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-md border whitespace-nowrap cursor-pointer ${
+            showTools ? 'border-[#800020] text-[#800020]' : 'border-neutral-300 text-neutral-500 hover:text-[#800020]'
+          }`}
+        >
+          <FlaskConical className="w-3 h-3" />
+          <span>테스트 {showTools ? 'ON' : 'OFF'}</span>
+        </button>
+        {showTools && (
         <button
           type="button"
           onClick={onToggleAutoSim}
@@ -90,9 +128,12 @@ export const ChatSimulatorPanel: React.FC<ChatSimulatorPanelProps> = ({
           {autoSimEnabled ? <Square className="w-3 h-3 fill-current" /> : <Play className="w-3 h-3 fill-current" />}
           <span>{autoSimEnabled ? '자동 중지' : '자동 채팅'}</span>
         </button>
+        )}
+        </div>
       </div>
 
       {/* Quick simulator buttons */}
+      {showTools && (
       <div className="grid grid-cols-2 gap-2 px-4 py-2.5 border-b border-neutral-200 bg-white">
         <button
           type="button"
@@ -119,6 +160,7 @@ export const ChatSimulatorPanel: React.FC<ChatSimulatorPanelProps> = ({
           <span>숫자 채팅 ×5</span>
         </button>
       </div>
+      )}
 
       {/* Chat feed */}
       <div
@@ -149,6 +191,7 @@ export const ChatSimulatorPanel: React.FC<ChatSimulatorPanelProps> = ({
       </div>
 
       {/* Manual chat injection form */}
+      {showTools && (
       <form onSubmit={handleSubmit} className="p-3 border-t border-neutral-200 space-y-2 bg-neutral-50">
         <div className="flex items-center gap-1.5">
           <input
@@ -206,6 +249,7 @@ export const ChatSimulatorPanel: React.FC<ChatSimulatorPanelProps> = ({
           )}
         </div>
       </form>
+      )}
     </section>
   );
 };
