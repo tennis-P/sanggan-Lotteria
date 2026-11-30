@@ -1,9 +1,10 @@
-# v로 시작하는 태그(예: v1.0.0)를 푸시하면 Windows exe를 빌드해 Releases에 올립니다.
+# main 에 푸시하면 Windows exe 를 빌드해 Releases(v + package.json 버전)에 올립니다.
 name: Release
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -16,8 +17,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - run: npm ci
       - run: npm run dist
+      - id: ver
+        shell: bash
+        run: echo "tag=v$(node -p "require('./package.json').version")" >> $GITHUB_OUTPUT
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: ${{ steps.ver.outputs.tag }}
           files: release/*.exe
